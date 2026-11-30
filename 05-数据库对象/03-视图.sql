@@ -56,13 +56,17 @@ JOIN        product     p ON s.product_id    = p.product_id;
 GO
 
 -- 4. 销售统计视图（按日期+商品聚合，组员4 负责）
+-- 同时给出原价金额与折后金额：折扣是整单层面的，按各明细行原价占比分摊到行
 CREATE OR ALTER VIEW v_sales_report AS
 SELECT
     CAST(o.op_date AS DATE) AS sale_date,
     p.style_code,
     p.product_name,
-    SUM(i.quantity)         AS total_qty,
-    SUM(i.subtotal)         AS total_amount
+    SUM(i.quantity) AS total_qty,
+    -- 原价金额：各明细行原价小计直接求和（未打折口径）
+    ROUND(SUM(i.subtotal), 2) AS original_amount,
+    -- 折后金额：每行原价小计乘该单据折扣（先到分），再汇总，与实际收款口径一致
+    ROUND(SUM(ROUND(i.subtotal * o.discount, 2)), 2) AS paid_amount
 FROM sale_order o
 JOIN sale_item  i ON o.sale_order_id = i.sale_order_id
 JOIN product_sku s ON i.sku_id        = s.sku_id
